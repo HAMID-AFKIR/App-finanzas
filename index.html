@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finanzas Rápidas</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --income: #15803d;
+      --income-bg: #dcfce7;
+      --expense: #be123c;
+      --expense-bg: #ffe4e6;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --border: #e2e8f0;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      line-height: 1.4;
+    }
+    .app {
+      max-width: 840px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; }
+    h2 { margin: 0; font-size: 1.05rem; letter-spacing: -0.01em; }
+    .sub { margin: 2px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, .btn-label {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 9px 13px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    button:hover, .btn-label:hover { background: #f8fafc; }
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    button.primary:hover { background: var(--primary-dark); }
+
+    /* Configuración de ciclo de nómina */
+    .payday-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+    }
+    .payday-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.86rem;
+    }
+    .payday-controls input[type="number"] {
+      width: 72px;
+      padding: 6px 8px;
+      font-size: 0.88rem;
+      text-align: center;
+    }
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+
+    /* Selector de periodo y KPIs */
+    .summary-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .period-pills {
+      display: inline-flex;
+      flex-wrap: wrap;
+      background: #e2e8f0;
+      padding: 3px;
+      border-radius: 10px;
+      gap: 3px;
+    }
+    .period-btn {
+      border: none;
+      background: transparent;
+      padding: 6px 11px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+      color: var(--muted);
+    }
+    .period-btn.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 700px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 440px) { .kpis { grid-template-columns: 1fr; } }
+    .kpi-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px;
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi-val { font-size: 1.28rem; font-weight: 800; margin-top: 4px; }
+    .kpi-meta { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+    .inc { color: var(--income); }
+    .exp { color: var(--expense); }
+
+    /* Barra de proporción Ingresos vs Gastos */
+    .ratio-wrap { margin-top: 14px; }
+    .ratio-labels { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; }
+    .ratio-bar {
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+    }
+    .ratio-inc { background: #16a34a; height: 100%; transition: width 0.3s ease; }
+    .ratio-exp { background: #e11d48; height: 100%; transition: width 0.3s ease; }
+
+    /* Desglose por categorías */
+    .cat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    @media (max-width: 640px) { .cat-grid { grid-template-columns: 1fr; } }
+    .cat-row {
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .cat-row:hover { border-color: #94a3b8; background: #f8fafc; }
+    .cat-row.selected-cat { border-color: var(--primary); background: #eff6ff; }
+    .cat-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+      margin-bottom: 5px;
+    }
+    .cat-title { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+    .cat-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+    }
+    .cat-nums { text-align: right; font-size: 0.86rem; }
+    .cat-nums strong { font-weight: 700; }
+    .cat-nums span { color: var(--muted); font-size: 0.78rem; margin-left: 4px; }
+    .prog-track {
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .prog-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+
+    /* Tabs de entrada */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #eef2f6;
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      justify-content: center;
+      padding: 9px;
+      border-radius: 9px;
+    }
+    .tab-btn.active {
+      background: var(--card);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+    .row { display: flex; gap: 10px; margin-top: 10px; }
+    @media (max-width: 560px) { .row { flex-direction: column; } }
+    .preview {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px dashed var(--border);
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chip { font-size: 0.8rem; padding: 6px 10px; border-radius: 999px; background: #f1f5f9; border: 1px solid var(--border); }
+    .upload-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .btn-label { justify-content: center; border-style: dashed; padding: 14px; }
+    input[type="file"] { display: none; }
+    .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .thumbs img { width: 76px; height: 76px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+    .status {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      display: none;
+    }
+    .status.show { display: block; background: #eff6ff; color: #1e40af; }
+    .status.warn { display: block; background: var(--warn-bg); color: var(--warn-text); }
+
+    /* Lista de borradores e historial */
+    .draft-item, .tx-item {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .draft-item:last-child, .tx-item:last-child { border-bottom: none; }
+    .badge-dup {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-left: 6px;
+    }
+    .tx-cat-select {
+      width: auto;
+      max-width: 215px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border-radius: 999px;
+    }
+    .tx-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .filters input { flex: 1; min-width: 180px; }
+    .filters select { max-width: 185px; }
+    @media (max-width: 560px) { .filters select { max-width: 100%; } }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal { max-width: 540px; width: 100%; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Cabecera -->
+    <div class="card top-bar">
+      <div>
+        <h1>Finanzas Rápidas</h1>
+        <p class="sub" id="syncStatus">Guardado local activo · 0 movimientos</p>
+      </div>
+      <div class="actions">
+        <button type="button" id="exportCsvBtn">📊 Excel (.CSV)</button>
+        <button type="button" id="settingsBtn">⚙️ Clave y Sheets</button>
+      </div>
+    </div>
+
+    <!-- Panel de Resumen y Categorías -->
+    <div class="card">
+      <div class="payday-bar">
+        <div>
+          <strong style="font-size:0.88rem;">🗓️ Ciclo de nómina</strong>
+          <div class="sub" id="cycleRangeText">Calculando ciclo actual...</div>
+        </div>
+        <div class="payday-controls">
+          <label for="paydayInput" style="color:var(--muted); font-weight:600;">Día de cobro:</label>
+          <input id="paydayInput" type="number" min="1" max="31" value="1" />
+          <button type="button" class="btn-sm" id="detectPaydayBtn" title="Ajustar al día de tu última nómina registrada">Usar última nómina</button>
+        </div>
+      </div>
+
+      <div class="summary-header">
+        <div>
+          <h2>Resumen Financiero</h2>
+          <p class="sub" id="periodSubtitle">Mostrando ciclo de nómina actual</p>
+        </div>
+        <div class="period-pills">
+          <button type="button" class="period-btn active" data-period="cycle">Ciclo actual</button>
+          <button type="button" class="period-btn" data-period="prevCycle">Ciclo anterior</button>
+          <button type="button" class="period-btn" data-period="year">Este año</button>
+          <button type="button" class="period-btn" data-period="all">Todo</button>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi-box">
+          <div class="kpi-label">Balance del ciclo</div>
+          <div class="kpi-val" id="kpiBalance">0,00 €</div>
+          <div class="kpi-meta" id="kpiNetNote">Sin movimientos</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Ingresos</div>
+          <div class="kpi-val inc" id="kpiIncome">0,00 €</div>
+          <div class="kpi-meta" id="kpiIncomeCount">0 ingresos</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Gastos</div>
+          <div class="kpi-val exp" id="kpiExpense">0,00 €</div>
+          <div class="kpi-meta" id="kpiExpenseCount">0 gastos</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Tasa de ahorro</div>
+          <div class="kpi-val" id="kpiSavingsRate">0 %</div>
+          <div class="kpi-meta" id="kpiTopCat">Mayor gasto: —</div>
+        </div>
+      </div>
+
+      <div class="ratio-wrap">
+        <div class="ratio-labels">
+          <span id="ratioIncLabel">Ingresos: 0 %</span>
+          <span id="ratioExpLabel">Gastos: 0 %</span>
+        </div>
+        <div class="ratio-bar">
+          <div class="ratio-inc" id="ratioIncBar" style="width:0%"></div>
+          <div class="ratio-exp" id="ratioExpBar" style="width:0%"></div>
+        </div>
+      </div>
+
+      <div class="cat-grid">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <h2 style="font-size:0.95rem;">Distribución de Gastos</h2>
+            <span class="sub" style="font-size:0.76rem;">Toca una categoría para filtrar</span>
+          </div>
+          <div id="expenseCatBreakdown"></div>
+        </div>
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <h2 style="font-size:0.95rem;">Fuentes de Ingresos</h2>
+            <span class="sub" style="font-size:0.76rem;" id="clearCatFilterHint"></span>
+          </div>
+          <div id="incomeCatBreakdown"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Registro de Movimientos -->
+    <div class="card">
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="quick">⚡ Rápido</button>
+        <button type="button" class="tab-btn" data-tab="manual">✍️ Manual</button>
+        <button type="button" class="tab-btn" data-tab="bank">📸 Captura Banco</button>
+      </div>
+
+      <div id="panel-quick" class="panel active">
+        <form id="quickForm">
+          <div class="row">
+            <input id="quickInput" type="text" placeholder="Ej: 15.50 café y cena, 42 supermercado o +1200 nómina" autocomplete="off" required />
+            <button type="submit" class="primary">Guardar</button>
+          </div>
+          <div class="preview" id="quickPreview">Escribe un importe y un concepto para previsualizar.</div>
+          <div class="chips">
+            <button type="button" class="chip" data-sample="38.20 supermercado">🛒 38,20 € supermercado</button>
+            <button type="button" class="chip" data-sample="14.50 cena">🍽️ 14,50 € restauración/ocio</button>
+            <button type="button" class="chip" data-sample="25 gasolina">⛽ 25,00 € transporte</button>
+            <button type="button" class="chip" data-sample="12.99 suscripción">🔁 12,99 € suscripción</button>
+            <button type="button" class="chip" data-sample="+1500 nómina">💼 +1.500,00 € nómina</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="panel-manual" class="panel">
+        <form id="manualForm">
+          <div class="row">
+            <select id="manType">
+              <option value="expense">Gasto (-)</option>
+              <option value="income">Ingreso (+)</option>
+            </select>
+            <input id="manAmount" type="number" step="0.01" min="0.01" placeholder="Importe (ej. 24.90)" required />
+            <input id="manDate" type="date" required />
+          </div>
+          <div class="row">
+            <input id="manDesc" type="text" placeholder="Concepto o comercio" required />
+            <select id="manCat"></select>
+            <button type="submit" class="primary">Añadir</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="panel-bank" class="panel">
+        <div class="upload-grid">
+          <label class="btn-label" for="galleryInput">🖼️ Galería / Capturas</label>
+          <label class="btn-label" for="cameraInput">📷 Hacer Foto</label>
+        </div>
+        <input id="galleryInput" type="file" accept="image/*" multiple />
+        <input id="cameraInput" type="file" accept="image/*" capture="environment" />
+
+        <div class="thumbs" id="thumbs"></div>
+
+        <div class="row">
+          <button type="button" class="primary" id="aiBtn">✨ Extraer con IA (Gemini)</button>
+          <button type="button" id="ocrBtn">🔍 Leer sin clave (OCR)</button>
+          <button type="button" id="clearImgsBtn">Limpiar fotos</button>
+        </div>
+
+        <div class="status" id="bankStatus"></div>
+
+        <div style="margin-top:14px;">
+          <label class="sub" for="pasteText">O pega texto copiado de tu banco / extracto:</label>
+          <textarea id="pasteText" rows="4" placeholder="12/12 Mercadona -34,50 €&#10;11/12 Bizum recibido +45,00 €"></textarea>
+          <div class="row">
+            <button type="button" id="parseTextBtn">Extraer del texto</button>
+          </div>
+        </div>
+
+        <div id="draftContainer" style="margin-top:14px;"></div>
+      </div>
+    </div>
+
+    <!-- Historial -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2>Historial de Movimientos</h2>
+        <span class="sub" id="historyCountLabel">0 registros</span>
+      </div>
+      <div class="filters">
+        <input id="searchInput" type="text" placeholder="Buscar por comercio o concepto..." />
+        <select id="typeFilter">
+          <option value="all">Todos los tipos</option>
+          <option value="expense">Solo gastos</option>
+          <option value="income">Solo ingresos</option>
+        </select>
+        <select id="catFilter">
+          <option value="all">Todas las categorías</option>
+        </select>
+      </div>
+      <div id="txList"></div>
+    </div>
+  </div>
+
+  <!-- Modal Ajustes -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="card modal">
+      <h2 style="margin:0 0 8px; font-size:1.1rem;">Ajustes: API Key y Google Sheets</h2>
+      <label class="sub" for="apiKeyInput">Clave API de Gemini (opcional para lectura visual con IA)</label>
+      <input id="apiKeyInput" type="password" placeholder="Pega aquí tu clave API sin espacios" style="margin-top:4px;" />
+
+      <label class="sub" for="webhookInput" style="display:block; margin-top:12px;">URL de Google Sheets (Google Apps Script)</label>
+      <input id="webhookInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="margin-top:4px;" />
+
+      <div class="row" style="justify-content:flex-end; margin-top:14px;">
+        <button type="button" id="closeModalBtn">Cancelar</button>
+        <button type="button" class="primary" id="saveSettingsBtn">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "finanzas_rapidas_tx_v1";
+    const WEBHOOK_KEY = "finanzas_rapidas_webhook_v1";
+    const API_KEY_STORAGE = "finanzas_rapidas_gemini_key_v1";
+    const PAYDAY_KEY = "finanzas_rapidas_payday_v1";
+    const GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-3.5-flash-lite"];
+
+    const CATEGORIES = {
+      "Supermercado": { icon: "🛒", color: "#16a34a", bg: "#dcfce7" },
+      "Restauración/Ocio": { icon: "🍽️", color: "#d97706", bg: "#fef3c7" },
+      "Transporte": { icon: "⛽", color: "#2563eb", bg: "#dbeafe" },
+      "Hogar": { icon: "🏠", color: "#7c3aed", bg: "#ede9fe" },
+      "Suscripciones": { icon: "🔁", color: "#0891b2", bg: "#cffafe" },
+      "Salud": { icon: "💊", color: "#059669", bg: "#d1fae5" },
+      "Compras ropa": { icon: "🛍️", color: "#ea580c", bg: "#ffedd5" },
+      "Nómina": { icon: "💼", color: "#15803d", bg: "#dcfce7" },
+      "Bizum/Transferencias": { icon: "💸", color: "#0d9488", bg: "#ccfbf1" },
+      "Otros": { icon: "📦", color: "#64748b", bg: "#f1f5f9" }
+    };
+
+    const LEGACY_CAT_MAP = {
+      "Comida": "Supermercado",
+      "Restauración y Café": "Restauración/Ocio",
+      "Ocio": "Restauración/Ocio",
+      "Ocio y Viajes": "Restauración/Ocio",
+      "Transporte y Gasolina": "Transporte",
+      "Hogar y Suministros": "Hogar",
+      "Suscripciones y Móvil": "Suscripciones",
+      "Salud y Farmacia": "Salud",
+      "Compras": "Compras ropa",
+      "Compras y Ropa": "Compras ropa",
+      "Salario": "Nómina",
+      "Nómina y Salario": "Nómina",
+      "Ventas y Extras": "Otros",
+      "Impuestos y Seguros": "Otros"
+    };
+
+    let transactions = loadTransactions();
+    let selectedImages = [];
+    let draftMovements = [];
+    let activePeriod = "cycle";
+    let paydayDay = loadPayday();
+
+    const $ = (id) => document.getElementById(id);
+
+    function loadPayday() {
+      const raw = parseInt(localStorage.getItem(PAYDAY_KEY) || "1", 10);
+      if (Number.isNaN(raw) || raw < 1) return 1;
+      if (raw > 31) return 31;
+      return raw;
+    }
+
+    function savePayday(day) {
+      const safe = Math.min(31, Math.max(1, parseInt(day, 10) || 1));
+      paydayDay = safe;
+      localStorage.setItem(PAYDAY_KEY, String(safe));
+    }
+
+    function normalizeCategory(cat) {
+      if (cat && CATEGORIES[cat]) return cat;
+      if (cat && LEGACY_CAT_MAP[cat]) return LEGACY_CAT_MAP[cat];
+      return "Otros";
+    }
+
+    function loadTransactions() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(parsed)) return [];
+        const migrated = parsed.map((t) => ({
+          ...t,
+          category: normalizeCategory(t.category)
+        }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+        return migrated;
+      } catch {
+        return [];
+      }
+    }
+
+    function saveTransactions() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+    }
+
+    function getCleanApiKey() {
+      return (localStorage.getItem(API_KEY_STORAGE) || "").trim();
+    }
+
+    function todayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function formatEur(n) {
+      return Number(n || 0).toLocaleString("es-ES", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + " €";
+    }
+
+    function toISO(dateObj) {
+      return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(dateObj.getDate()).padStart(2, "0")}`;
+    }
+
+    function formatShortDate(isoStr) {
+      const [y, m, d] = (isoStr || "").split("-");
+      if (!y || !m || !d) return isoStr || "";
+      return `${d}/${m}/${y}`;
+    }
+
+    function clampedDate(year, monthIndex, dayOfMonth) {
+      const lastDay = new Date(year, monthIndex + 1, 0).getDate();
+      return new Date(year, monthIndex, Math.min(dayOfMonth, lastDay));
+    }
+
+    function getCycleBounds(offsetCycles = 0) {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = now.getMonth();
+      const d = now.getDate();
+
+      let startYear = y;
+      let startMonth = d >= paydayDay ? m : m - 1;
+
+      startMonth += offsetCycles;
+      const startObj = clampedDate(startYear, startMonth, paydayDay);
+      const nextStartObj = clampedDate(startObj.getFullYear(), startObj.getMonth() + 1, paydayDay);
+      const endObj = new Date(nextStartObj.getFullYear(), nextStartObj.getMonth(), nextStartObj.getDate() - 1);
+
+      return {
+        startISO: toISO(startObj),
+        endISO: toISO(endObj),
+        startLabel: formatShortDate(toISO(startObj)),
+        endLabel: formatShortDate(toISO(endObj))
+      };
+    }
+
+    function populateCategorySelects() {
+      const catNames = Object.keys(CATEGORIES);
+      $("manCat").innerHTML = catNames.map((c) => `<option value="${c}">${CATEGORIES[c].icon} ${c}</option>`).join("");
+      $("catFilter").innerHTML = `<option value="all">Todas las categorías</option>` +
+        catNames.map((c) => `<option value="${c}">${CATEGORIES[c].icon} ${c}</option>`).join("");
+    }
+
+    function guessCategory(text, type) {
+      const t = (text || "").toLowerCase();
+      if (/n[óo]mina|salario|sueldo|paga/.test(t)) return "Nómina";
+      if (/bizum|transferencia|traspaso/.test(t)) return "Bizum/Transferencias";
+      if (/netflix|spotify|hbo|prime|disney|movistar|vodafone|orange|digi|o2|fibra|internet|m[óo]vil|suscripci[óo]n|icloud|google one|youtube/.test(t)) return "Suscripciones";
+      if (/mercadona|lidl|carrefour|aldi|dia|eroski|alcampo|consum|supermercado|fruter[íi]a|carnicer[íi]a|panader[íi]a|pan/.test(t)) return "Supermercado";
+      if (/caf[ée]|restaurante|bar|cena|comida|burger|pizza|mcdonald|kfc|glovo|uber eats|just eat|men[úu]|tapa|cine|teatro|concierto|ocio|copa|viaje|hotel|booking|airbnb|vuelo|ryanair|iberia/.test(t)) return "Restauración/Ocio";
+      if (/gasolina|repsol|cepsa|bp|galp|tren|renfe|metro|bus|emt|taxi|uber|cabify|parking|peaje|autopista|transporte/.test(t)) return "Transporte";
+      if (/alquiler|hipoteca|luz|iberdrola|endesa|naturgy|agua|gas|comunidad|ikea|leroy|hogar/.test(t)) return "Hogar";
+      if (/farmacia|m[ée]dico|dentista|salud|cl[íi]nica|fisio|[óo]ptica|hospital/.test(t)) return "Salud";
+      if (/amazon|zara|primark|h&m|mango|decathlon|el corte ingl[ée]s|ropa|tienda|compra|zapato/.test(t)) return "Compras ropa";
+      if (type === "income") return "Bizum/Transferencias";
+      return "Otros";
+    }
+
+    function parseQuickLine(line) {
+      const clean = (line || "").trim();
+      if (!clean) return null;
+      const match = clean.match(/([+-]?\s*\d+(?:[.,]\d{1,2})?)/);
+      if (!match) return null;
+      const rawNum = match[1].replace(/\s+/g, "").replace(",", ".");
+      const signedVal = parseFloat(rawNum);
+      if (Number.isNaN(signedVal) || signedVal === 0) return null;
+
+      const explicitIncome = /^\s*\+/.test(clean) || /\b(n[óo]mina|salario|cobro|ingreso|bizum recibido)\b/i.test(clean);
+      const type = signedVal > 0 && explicitIncome ? "income" : "expense";
+      const amount = Math.abs(signedVal);
+      const desc = clean.replace(match[0], "").replace(/€|eur/gi, "").trim() || (type === "income" ? "Ingreso" : "Gasto");
+      const category = guessCategory(desc, type);
+      return { type, amount, desc, category, date: todayISO() };
+    }
+
+    async function pushToSheets(tx) {
+      const url = (localStorage.getItem(WEBHOOK_KEY) || "").trim();
+      if (!url) return;
+      try {
+        await fetch(url, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(tx)
+        });
+      } catch {}
+    }
+
+    async function addTransaction(tx) {
+      const type = tx.type === "income" ? "income" : "expense";
+      const item = {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+        type,
+        amount: Number(tx.amount),
+        desc: String(tx.desc || "").trim() || "Movimiento",
+        category: normalizeCategory(tx.category),
+        date: tx.date || todayISO()
+      };
+      transactions.unshift(item);
+      saveTransactions();
+      renderAll();
+      await pushToSheets(item);
+    }
+
+    function isDuplicate(candidate, batchSoFar = []) {
+      const normDesc = (s) => (s || "").toLowerCase().replace(/[^a-z0-9áéíóúñ]/g, "").slice(0, 14);
+      const cDesc = normDesc(candidate.desc);
+      const all = [...transactions, ...batchSoFar];
+      return all.some((existing) => {
+        const sameType = existing.type === candidate.type;
+        const sameAmt = Math.abs(Number(existing.amount) - Number(candidate.amount)) < 0.01;
+        const sameDate = existing.date === candidate.date;
+        const eDesc = normDesc(existing.desc);
+        const similarText = !cDesc || !eDesc || cDesc === eDesc || eDesc.includes(cDesc) || cDesc.includes(eDesc);
+        return sameType && sameAmt && (sameDate || similarText);
+      });
+    }
+
+    function parseBankLines(rawText) {
+      const lines = (rawText || "")
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l && !/saldo\s+(disponible|actual)|iban|es\d{2}/i.test(l));
+
+      const found = [];
+      const dateRe = /(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/;
+      const amtRe = /([+-]?\s*\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,2})|[+-]?\s*\d+(?:[.,]\d{1,2}))\s*€?/g;
+
+      lines.forEach((line, idx) => {
+        const matches = [...line.matchAll(amtRe)];
+        if (!matches.length) return;
+        const lastMatch = matches[matches.length - 1];
+        const rawAmt = lastMatch[1].replace(/\s+/g, "").replace(/\.(?=\d{3}(?:[,.]|$))/g, "").replace(",", ".");
+        const val = parseFloat(rawAmt);
+        if (Number.isNaN(val) || val === 0 || val > 500000) return;
+
+        const isIncome = /^\s*\+/.test(lastMatch[1]) || /\b(abono|ingreso|n[óo]mina|devoluci[óo]n|recibido)\b/i.test(line);
+        const type = isIncome ? "income" : "expense";
+        let desc = line.replace(lastMatch[0], "").replace(dateRe, "").replace(/€|eur/gi, "").trim();
+        if (desc.length < 2 && idx > 0) {
+          desc = lines[idx - 1].replace(dateRe, "").trim();
+        }
+        desc = desc.replace(/^[-–—:]+|[-–—:]+$/g, "").trim() || (type === "income" ? "Ingreso banco" : "Gasto banco");
+
+        let dateStr = todayISO();
+        const dm = line.match(dateRe);
+        if (dm) {
+          const day = String(dm[1]).padStart(2, "0");
+          const month = String(dm[2]).padStart(2, "0");
+          let year = dm[3] ? dm[3] : String(new Date().getFullYear());
+          if (year.length === 2) year = "20" + year;
+          dateStr = `${year}-${month}-${day}`;
+        }
+
+        const candidate = {
+          type,
+          amount: Math.abs(val),
+          desc,
+          category: guessCategory(desc, type),
+          date: dateStr
+        };
+        candidate.duplicate = isDuplicate(candidate, found);
+        candidate.selected = !candidate.duplicate;
+        found.push(candidate);
+      });
+
+      return found;
+    }
+
+    async function extractWithGemini(dataUrls, apiKey) {
+      const parts = [];
+      for (const dataUrl of dataUrls) {
+        const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+        if (match) {
+          parts.push({ inline_data: { mime_type: match[1], data: match[2] } });
+        }
+      }
+      const allowedCats = Object.keys(CATEGORIES).join(", ");
+      parts.push({
+        text: `Extrae los movimientos bancarios de estas imágenes en JSON puro: [{"type":"expense"|"income","amount":12.5,"desc":"Comercio","category":"Supermercado","date":"${todayISO()}"}]. Usa solo estas categorías: ${allowedCats}. Ignora saldos.`
+      });
+
+      let lastErr = "";
+      for (const model of GEMINI_MODELS) {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: { responseMimeType: "application/json" }
+          })
+        });
+
+        if (res.ok) {
+          const json = await res.json();
+          const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+          const arr = JSON.parse(rawText);
+          if (!Array.isArray(arr)) return [];
+          const found = [];
+          for (const item of arr) {
+            const amt = Math.abs(Number(item.amount));
+            if (!amt || Number.isNaN(amt)) continue;
+            const type = item.type === "income" ? "income" : "expense";
+            const desc = String(item.desc || "").trim() || (type === "income" ? "Ingreso banco" : "Gasto banco");
+            const candidate = {
+              type,
+              amount: amt,
+              desc,
+              category: CATEGORIES[item.category] ? item.category : guessCategory(desc, type),
+              date: /^\d{4}-\d{2}-\d{2}$/.test(item.date || "") ? item.date : todayISO()
+            };
+            candidate.duplicate = isDuplicate(candidate, found);
+            candidate.selected = !candidate.duplicate;
+            found.push(candidate);
+          }
+          return found;
+        }
+        lastErr = `Error HTTP ${res.status}`;
+      }
+      throw new Error(lastErr || "No se pudo consultar Gemini");
+    }
+
+    function setBankStatus(msg, isWarn = false) {
+      const el = $("bankStatus");
+      el.textContent = msg;
+      el.className = "status show" + (isWarn ? " warn" : "");
+    }
+
+    function handleFiles(fileList) {
+      const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/") || /\.(png|jpe?g|webp|heic)$/i.test(f.name));
+      if (!files.length) return;
+      files.forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          selectedImages.push(e.target.result);
+          renderThumbs();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderThumbs() {
+      $("thumbs").innerHTML = selectedImages
+        .map((src) => `<img src="${src}" alt="Captura bancaria" />`)
+        .join("");
+    }
+
+    function renderDrafts() {
+      const box = $("draftContainer");
+      if (!draftMovements.length) {
+        box.innerHTML = "";
+        return;
+      }
+      const catOptions = Object.keys(CATEGORIES);
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong>Movimientos detectados (${draftMovements.length})</strong>
+          <button type="button" class="primary" id="saveDraftsBtn">Guardar seleccionados</button>
+        </div>
+        ${draftMovements.map((m, i) => `
+          <div class="draft-item">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; min-width:200px;">
+              <input type="checkbox" class="draft-chk" data-idx="${i}" ${m.selected ? "checked" : ""} style="width:auto;" />
+              <div>
+                <strong>${m.desc}</strong>
+                ${m.duplicate ? `<span class="badge-dup">Repetido</span>` : ""}
+                <div class="sub">${m.date}</div>
+              </div>
+            </label>
+            <select class="draft-cat" data-idx="${i}" style="width:auto; padding:6px 8px; font-size:0.82rem;">
+              ${catOptions.map((c) => `<option value="${c}" ${m.category === c ? "selected" : ""}>${CATEGORIES[c].icon} ${c}</option>`).join("")}
+            </select>
+            <strong class="${m.type === "income" ? "inc" : "exp"}">
+              ${m.type === "income" ? "+" : "-"}${formatEur(m.amount)}
+            </strong>
+          </div>
+        `).join("")}
+      `;
+
+      box.querySelectorAll(".draft-chk").forEach((chk) => {
+        chk.addEventListener("change", () => {
+          draftMovements[Number(chk.dataset.idx)].selected = chk.checked;
+        });
+      });
+
+      box.querySelectorAll(".draft-cat").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          draftMovements[Number(sel.dataset.idx)].category = sel.value;
+        });
+      });
+
+      $("saveDraftsBtn").addEventListener("click", async () => {
+        const chosen = draftMovements.filter((m) => m.selected);
+        if (!chosen.length) {
+          setBankStatus("Marca al menos un movimiento para guardar.", true);
+          return;
+        }
+        for (const m of chosen) {
+          await addTransaction(m);
+        }
+        draftMovements = [];
+        renderDrafts();
+        setBankStatus(`Se guardaron ${chosen.length} movimiento(s).`);
+      });
+    }
+
+    function getTransactionsForPeriod(period) {
+      const curCycle = getCycleBounds(0);
+      $("cycleRangeText").textContent = `Empieza el día ${paydayDay} · Ciclo actual: ${curCycle.startLabel} al ${curCycle.endLabel}`;
+
+      if (period === "cycle") {
+        $("periodSubtitle").textContent = `Ciclo de nómina actual (${curCycle.startLabel} – ${curCycle.endLabel})`;
+        return transactions.filter((t) => t.date && t.date >= curCycle.startISO && t.date <= curCycle.endISO);
+      }
+      if (period === "prevCycle") {
+        const prev = getCycleBounds(-1);
+        $("periodSubtitle").textContent = `Ciclo de nómina anterior (${prev.startLabel} – ${prev.endLabel})`;
+        return transactions.filter((t) => t.date && t.date >= prev.startISO && t.date <= prev.endISO);
+      }
+      if (period === "year") {
+        const curYear = String(new Date().getFullYear());
+        $("periodSubtitle").textContent = `Resumen acumulado de ${curYear}`;
+        return transactions.filter((t) => (t.date || "").startsWith(curYear));
+      }
+      $("periodSubtitle").textContent = "Resumen histórico completo";
+      return transactions;
+    }
+
+    function renderCategoryGroup(containerId, items, totalAmount, selectedCat) {
+      const box = $(containerId);
+      if (!items.length || totalAmount <= 0) {
+        box.innerHTML = `<p class="sub" style="padding:8px 0;">Sin movimientos en este ciclo.</p>`;
+        return;
+      }
+
+      const map = new Map();
+      items.forEach((t) => {
+        const cat = normalizeCategory(t.category);
+        const cur = map.get(cat) || { amount: 0, count: 0 };
+        cur.amount += Number(t.amount) || 0;
+        cur.count += 1;
+        map.set(cat, cur);
+      });
+
+      const sorted = [...map.entries()].sort((a, b) => b[1].amount - a[1].amount);
+      box.innerHTML = sorted.map(([cat, info]) => {
+        const meta = CATEGORIES[cat] || CATEGORIES["Otros"];
+        const pct = Math.round((info.amount / totalAmount) * 100);
+        const isSelected = selectedCat === cat;
+        return `
+          <div class="cat-row ${isSelected ? "selected-cat" : ""}" data-cat="${cat}">
+            <div class="cat-top">
+              <div class="cat-title">
+                <span class="cat-badge" style="background:${meta.bg}; color:${meta.color};">${meta.icon}</span>
+                <div>
+                  <div>${cat}</div>
+                  <div class="sub" style="font-size:0.75rem;">${info.count} movimiento${info.count === 1 ? "" : "s"}</div>
+                </div>
+              </div>
+              <div class="cat-nums">
+                <strong>${formatEur(info.amount)}</strong>
+                <span>(${pct}%)</span>
+              </div>
+            </div>
+            <div class="prog-track">
+              <div class="prog-fill" style="width:${pct}%; background:${meta.color};"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      box.querySelectorAll(".cat-row").forEach((row) => {
+        row.addEventListener("click", () => {
+          const clicked = row.dataset.cat;
+          $("catFilter").value = $("catFilter").value === clicked ? "all" : clicked;
+          renderAll();
+        });
+      });
+    }
+
+    function renderAll() {
+      $("paydayInput").value = paydayDay;
+      const periodTxs = getTransactionsForPeriod(activePeriod);
+      const incomes = periodTxs.filter((t) => t.type === "income");
+      const expenses = periodTxs.filter((t) => t.type === "expense");
+
+      const sumInc = incomes.reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+      const sumExp = expenses.reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+      const balance = sumInc - sumExp;
+
+      $("kpiBalance").textContent = formatEur(balance);
+      $("kpiBalance").className = "kpi-val " + (balance >= 0 ? "inc" : "exp");
+      $("kpiNetNote").textContent = balance >= 0 ? "Superávit del ciclo" : "Déficit del ciclo";
+
+      $("kpiIncome").textContent = formatEur(sumInc);
+      $("kpiIncomeCount").textContent = `${incomes.length} ingreso${incomes.length === 1 ? "" : "s"}`;
+
+      $("kpiExpense").textContent = formatEur(sumExp);
+      $("kpiExpenseCount").textContent = `${expenses.length} gasto${expenses.length === 1 ? "" : "s"}`;
+
+      const savingsRate = sumInc > 0 ? Math.round(((sumInc - sumExp) / sumInc) * 100) : 0;
+      $("kpiSavingsRate").textContent = `${savingsRate} %`;
+      $("kpiSavingsRate").className = "kpi-val " + (savingsRate >= 0 ? "inc" : "exp");
+
+      const expByCat = {};
+      expenses.forEach((t) => {
+        const c = normalizeCategory(t.category);
+        expByCat[c] = (expByCat[c] || 0) + (Number(t.amount) || 0);
+      });
+      const topEntry = Object.entries(expByCat).sort((a, b) => b[1] - a[1])[0];
+      $("kpiTopCat").textContent = topEntry ? `Mayor gasto: ${topEntry[0]}` : "Mayor gasto: —";
+
+      const totalFlow = sumInc + sumExp;
+      const incShare = totalFlow > 0 ? Math.round((sumInc / totalFlow) * 100) : 0;
+      const expShare = totalFlow > 0 ? 100 - incShare : 0;
+      $("ratioIncLabel").textContent = `Ingresos: ${incShare} % (${formatEur(sumInc)})`;
+      $("ratioExpLabel").textContent = `Gastos: ${expShare} % (${formatEur(sumExp)})`;
+      $("ratioIncBar").style.width = `${incShare}%`;
+      $("ratioExpBar").style.width = `${expShare}%`;
+
+      const activeCatFilter = $("catFilter").value;
+      $("clearCatFilterHint").textContent = activeCatFilter !== "all" ? `Filtrado: ${activeCatFilter}` : "";
+
+      renderCategoryGroup("expenseCatBreakdown", expenses, sumExp, activeCatFilter);
+      renderCategoryGroup("incomeCatBreakdown", incomes, sumInc, activeCatFilter);
+
+      $("syncStatus").textContent = `Guardado local activo · Día de cobro ${paydayDay} · ${transactions.length} movimiento(s) totales`;
+
+      const q = ($("searchInput").value || "").toLowerCase().trim();
+      const tf = $("typeFilter").value;
+      const filtered = periodTxs.filter((t) => {
+        if (tf !== "all" && t.type !== tf) return false;
+        if (activeCatFilter !== "all" && t.category !== activeCatFilter) return false;
+        if (!q) return true;
+        return (t.desc || "").toLowerCase().includes(q) || (t.category || "").toLowerCase().includes(q);
+      });
+
+      $("historyCountLabel").textContent = `${filtered.length} registro${filtered.length === 1 ? "" : "s"}`;
+
+      const listEl = $("txList");
+      if (!filtered.length) {
+        listEl.innerHTML = `<p class="sub">No hay movimientos en este ciclo o filtro.</p>`;
+        return;
+      }
+
+      const catNames = Object.keys(CATEGORIES);
+
+      listEl.innerHTML = filtered.map((t) => {
+        const currentCat = normalizeCategory(t.category);
+        const meta = CATEGORIES[currentCat] || CATEGORIES["Otros"];
+        return `
+          <div class="tx-item">
+            <div>
+              <strong>${t.desc}</strong>
+              <div class="sub">${t.date}</div>
+            </div>
+            <div class="tx-right">
+              <select class="tx-cat-select" data-id="${t.id}" title="Cambiar categoría" style="background:${meta.bg}; color:${meta.color}; border-color:${meta.color}33;">
+                ${catNames.map((c) => `<option value="${c}" ${currentCat === c ? "selected" : ""}>${CATEGORIES[c].icon} ${c}</option>`).join("")}
+              </select>
+              <strong class="${t.type === "income" ? "inc" : "exp"}">
+                ${t.type === "income" ? "+" : "-"}${formatEur(t.amount)}
+              </strong>
+              <button type="button" class="del-btn" data-id="${t.id}" title="Eliminar">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll(".tx-cat-select").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          const txId = sel.dataset.id;
+          const target = transactions.find((item) => item.id === txId);
+          if (!target) return;
+          target.category = normalizeCategory(sel.value);
+          saveTransactions();
+          renderAll();
+        });
+      });
+
+      listEl.querySelectorAll(".del-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          transactions = transactions.filter((item) => item.id !== btn.dataset.id);
+          saveTransactions();
+          renderAll();
+        });
+      });
+    }
+
+    $("paydayInput").addEventListener("change", () => {
+      savePayday($("paydayInput").value);
+      renderAll();
+    });
+
+    $("detectPaydayBtn").addEventListener("click", () => {
+      const payrollTx = transactions.find((t) =>
+        t.type === "income" && (t.category === "Nómina" || /n[óo]mina|salario|sueldo/i.test(t.desc || ""))
+      );
+      if (!payrollTx || !payrollTx.date) {
+        alert("No se ha encontrado ningún ingreso de nómina guardado todavía.");
+        return;
+      }
+      const dayNum = parseInt(payrollTx.date.split("-")[2], 10);
+      if (!Number.isNaN(dayNum)) {
+        savePayday(dayNum);
+        renderAll();
+      }
+    });
+
+    document.querySelectorAll(".period-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".period-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activePeriod = btn.dataset.period;
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        $("panel-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    $("quickInput").addEventListener("input", () => {
+      const p = parseQuickLine($("quickInput").value);
+      if (!p) {
+        $("quickPreview").textContent = "Escribe un importe y un concepto para previsualizar.";
+        return;
+      }
+      const icon = (CATEGORIES[p.category] || CATEGORIES["Otros"]).icon;
+      $("quickPreview").textContent = `${p.type === "income" ? "Ingreso" : "Gasto"}: ${formatEur(p.amount)} · ${p.desc} → ${icon} ${p.category}`;
+    });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        $("quickInput").value = chip.dataset.sample;
+        $("quickInput").dispatchEvent(new Event("input"));
+      });
+    });
+
+    $("quickForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const p = parseQuickLine($("quickInput").value);
+      if (!p) return;
+      await addTransaction(p);
+      $("quickInput").value = "";
+      $("quickPreview").textContent = "Movimiento guardado.";
+    });
+
+    $("manDate").value = todayISO();
+    $("manualForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const amount = parseFloat($("manAmount").value);
+      if (Number.isNaN(amount) || amount <= 0) return;
+      await addTransaction({
+        type: $("manType").value,
+        amount,
+        date: $("manDate").value || todayISO(),
+        desc: $("manDesc").value,
+        category: $("manCat").value
+      });
+      $("manAmount").value = "";
+      $("manDesc").value = "";
+    });
+
+    $("galleryInput").addEventListener("change", (e) => {
+      handleFiles(e.target.files);
+      e.target.value = "";
+    });
+
+    $("cameraInput").addEventListener("change", (e) => {
+      handleFiles(e.target.files);
+      e.target.value = "";
+    });
+
+    $("clearImgsBtn").addEventListener("click", () => {
+      selectedImages = [];
+      renderThumbs();
+      $("bankStatus").className = "status";
+    });
+
+    $("aiBtn").addEventListener("click", async () => {
+      if (!selectedImages.length) {
+        setBankStatus("Selecciona primero al menos una captura.", true);
+        return;
+      }
+      const apiKey = getCleanApiKey();
+      if (!apiKey) {
+        setBankStatus("Añade tu clave API en '⚙️ Clave y Sheets' o usa '🔍 Leer sin clave (OCR)'.", true);
+        return;
+      }
+      setBankStatus("Analizando capturas con Gemini...");
+      try {
+        draftMovements = await extractWithGemini(selectedImages, apiKey);
+        renderDrafts();
+        setBankStatus(`IA completada: ${draftMovements.length} movimiento(s) detectados.`);
+      } catch (err) {
+        setBankStatus(`${err.message || "Error al conectar con Gemini"}. Puedes usar '🔍 Leer sin clave (OCR)'.`, true);
+      }
+    });
+
+    $("ocrBtn").addEventListener("click", async () => {
+      if (!selectedImages.length) {
+        setBankStatus("Selecciona primero al menos una captura.", true);
+        return;
+      }
+      if (typeof Tesseract === "undefined") {
+        setBankStatus("No se cargó el motor OCR. Pega el texto del banco abajo.", true);
+        return;
+      }
+      setBankStatus("Leyendo capturas en el dispositivo...");
+      let fullText = "";
+      try {
+        for (const src of selectedImages) {
+          const res = await Tesseract.recognize(src, "spa+eng");
+          fullText += "\n" + (res?.data?.text || "");
+        }
+        $("pasteText").value = fullText.trim();
+        draftMovements = parseBankLines(fullText);
+        renderDrafts();
+        setBankStatus(`Lectura OCR completada: ${draftMovements.length} movimiento(s) detectados.`);
+      } catch {
+        setBankStatus("Error al leer la imagen. Puedes pegar el texto manualmente abajo.", true);
+      }
+    });
+
+    $("parseTextBtn").addEventListener("click", () => {
+      draftMovements = parseBankLines($("pasteText").value);
+      renderDrafts();
+      setBankStatus(`Detectados ${draftMovements.length} movimiento(s) en el texto.`);
+    });
+
+    $("searchInput").addEventListener("input", renderAll);
+    $("typeFilter").addEventListener("change", renderAll);
+    $("catFilter").addEventListener("change", renderAll);
+
+    $("exportCsvBtn").addEventListener("click", () => {
+      const header = ["Fecha", "Tipo", "Importe", "Concepto", "Categoria"];
+      const rows = transactions.map((t) => [
+        t.date,
+        t.type === "income" ? "Ingreso" : "Gasto",
+        String(Number(t.amount).toFixed(2)).replace(".", ","),
+        `"${String(t.desc || "").replace(/"/g, '""')}"`,
+        `"${String(t.category || "").replace(/"/g, '""')}"`
+      ]);
+      const csv = "\uFEFF" + [header.join(";"), ...rows.map((r) => r.join(";"))].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `finanzas_${todayISO()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    $("settingsBtn").addEventListener("click", () => {
+      $("apiKeyInput").value = getCleanApiKey();
+      $("webhookInput").value = localStorage.getItem(WEBHOOK_KEY) || "";
+      $("settingsModal").classList.add("open");
+    });
+
+    $("closeModalBtn").addEventListener("click", () => {
+      $("settingsModal").classList.remove("open");
+    });
+
+    $("saveSettingsBtn").addEventListener("click", () => {
+      localStorage.setItem(API_KEY_STORAGE, ($("apiKeyInput").value || "").trim());
+      localStorage.setItem(WEBHOOK_KEY, ($("webhookInput").value || "").trim());
+      $("settingsModal").classList.remove("open");
+    });
+
+    populateCategorySelects();
+    renderAll();
+  </script>
+</body>
+</html>
